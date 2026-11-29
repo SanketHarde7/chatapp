@@ -2,9 +2,11 @@ import { monotonicFactory } from "ulid";
 import { getUserById } from "../user/user.queries.js";
 import { findOrCreateConversation, insertMessage,isConversationMember,getMessages, getPendingMessages , markDelivered ,getMessagesAfter, type Message } from "./chat.queries.js";
 import {selectConversation} from "./chat.queries.js";
+import { cacheGet, cacheSet } from "../../shared/redis.js";
 const ulid = monotonicFactory();
 
 export class ChatError extends Error {}
+const CONVERSATION_TTL_SECONDS = 24 * 60 * 60;
 
 export async function saveMessage(senderId: string, to: string, text: string): Promise<Message> {
   const from = senderId.toLowerCase();
@@ -14,15 +16,24 @@ export async function saveMessage(senderId: string, to: string, text: string): P
     throw new ChatError("cannot message yourself");
   }
 
-  const recipient = await getUserById(target);
-  if (!recipient) {
-    throw new ChatError("recipient not found");
+  const [userA, userB] = from < target ? [from, target] : [target, from];
+
+  // Conversation ek baar ban jaye toh uski id kabhi nahi badalti, isliye cache karna surakshit hai.
+  // Cache mein hone ka matlab: dono users maujood hain aur conversation bhi (FK ki wajah se).
+  // Dhyan: kabhi user delete karna ho toh yeh cache mitana padega.
+  const key = `conv:${userA}:${userB}`;
+  let conversationId = await cacheGet(key);
+
+  if (!conversationId) {
+    const recipient = await getUserById(target);
+    if (!recipient) {
+      throw new ChatError("recipient not found"); // "nahi mila" kabhi cache nahi karte
+    }
+    conversationId = (await findOrCreateConversation(userA, userB)).id;
+    await cacheSet(key, conversationId, CONVERSATION_TTL_SECONDS);
   }
 
-  const [userA, userB] = from < target ? [from, target] : [target, from];
-  const conversation = await findOrCreateConversation(userA, userB);
-
-  return insertMessage(ulid(), conversation.id, from, text);
+  return insertMessage(ulid(), conversationId, from, text);
 }
 
 export async function getHistory(

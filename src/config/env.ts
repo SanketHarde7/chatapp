@@ -26,5 +26,7 @@ export const env = {
         user: required("DB_USER"),
         password: required("DB_PASSWORD"),
         name: required("DB_NAME"),
+        replicaHost: process.env.DB_REPLICA_HOST || undefined,
+        replicaPort: Number(process.env.DB_REPLICA_PORT ?? process.env.DB_PORT),
     },
 };

@@ -1,13 +1,13 @@
 import { Router } from "express";
-import { getUserById, listUsers } from "./user.queries.js";
+import { getUserById } from "./user.queries.js";
+import { getUsersCached } from "./user.cache.js";
 import { requireAuth } from "../auth/auth.middleware.js";
 import { UUID_REGEX } from "../../shared/validators.js";
 const router = Router();
 router.use(requireAuth);
 
 router.get("/", async (req, res) => {
-  const users = await listUsers();
-  res.json(users);
+  res.json(await getUsersCached());
 });
 
 

@@ -2,6 +2,7 @@ import { createUser, getAuthUser, getUserById } from "../user/user.queries.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { signToken } from "./token.js";
 import { requireAuth } from "./auth.middleware.js";
+import { invalidateUsersCache } from "../user/user.cache.js";
 import { Router } from "express";
 const router = Router();
 
@@ -27,6 +28,7 @@ router.post("/register", async (req, res) => {
 
   try {
     const user = await createUser(creds.username, await hashPassword(creds.password));
+    await invalidateUsersCache();
     res.status(201).json({ id: user.id, username: user.username, token: signToken(user.id) });
   } catch (err: any) {
     if (err.code === "23505") {

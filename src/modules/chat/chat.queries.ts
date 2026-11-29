@@ -1,4 +1,4 @@
-import { pool } from "../../db/pool.js";
+import { pool, readQuery } from "../../db/pool.js";
 
 export type Conversation = {
   id: string;
@@ -68,7 +68,7 @@ export async function isConversationMember(
   return result.rows.length > 0;
 }
 
-export async function getMessages(
+export async function getMessages(  
   conversationId: string,
   limit: number,
   before: string | null
@@ -83,15 +83,18 @@ export async function getMessages(
 
   params.push(limit);
 
-  const result = await pool.query<Message>(
-    `SELECT id, conversation_id, sender_id, body, created_at, delivered_at
-     FROM messages
-     WHERE conversation_id = $1 ${cursorClause}
-     ORDER BY id DESC
-     LIMIT $${params.length}`,
-    params
-  );
-  return result.rows;
+  const sql = `SELECT id, conversation_id, sender_id, body, created_at, delivered_at
+  FROM messages
+  WHERE conversation_id = $1 ${cursorClause}
+  ORDER BY id DESC
+  LIMIT $${params.length}`;
+
+// Purane page (before = cursor): purane messages badalte nahi, isliye replica se padho.
+// Pehla page (before = null): sabse naye messages chahiye, replica peeche ho sakta hai, isliye primary.
+const result = before
+ ? await readQuery<Message>(sql, params)
+ : await pool.query<Message>(sql, params);
+return result.rows;
 }
 
 export async function getPendingMessages(

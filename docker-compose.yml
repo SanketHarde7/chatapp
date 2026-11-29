@@ -17,7 +17,29 @@ services:
     ports:
       - "6379:6379"    
 
+  postgres-replica:
+    image: postgres:16
+    container_name: chatapp-postgres-replica
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgreplica:/var/lib/postgresql/data
+    depends_on:
+      - postgres
+    command:
+      - bash
+      - -c
+      - |
+        if [ ! -s /var/lib/postgresql/data/PG_VERSION ]; then
+          until gosu postgres pg_basebackup -h chatapp-postgres -U ${DB_USER} -D /var/lib/postgresql/data -R -X stream; do
+            echo "primary not ready, retrying..."
+            rm -rf /var/lib/postgresql/data/*
+            sleep 2
+          done
+        fi
+        exec docker-entrypoint.sh postgres
 
+  
   nginx:
     image: nginx:1.27-alpine
     container_name: chatapp-nginx
@@ -36,8 +58,11 @@ services:
       DB_HOST: chatapp-postgres
       DB_PORT: 5432
       REDIS_URL: redis://chatapp-redis:6379
+      DB_REPLICA_HOST: chatapp-postgres-replica
+      DB_REPLICA_PORT: 5432
     depends_on:
       - postgres
       - redis
 volumes:
   pgdata:
+  pgreplica:

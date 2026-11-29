@@ -43,6 +43,33 @@ export async function unsubscribeUser(userId: string): Promise<void> {
   handlers.delete(channelOf(userId));
   await subscriber.unsubscribe(channelOf(userId));
 }
+// Cache best-effort hai: Redis fail ho toh error mat uthao, bas "cache mein nahi hai" maano
+// aur DB se kaam chalao. Cache app ko tez kar sakta hai, tod nahi sakta.
+export async function cacheGet(key: string): Promise<string | null> {
+  try {
+    return await publisher.get(key);
+  } catch (err) {
+    console.error("cache get failed:", err);
+    return null;
+  }
+}
+
+export async function cacheSet(key: string, value: string, ttlSeconds: number): Promise<void> {
+  try {
+    await publisher.set(key, value, "EX", ttlSeconds);
+  } catch (err) {
+    console.error("cache set failed:", err);
+  }
+}
+
+
+export async function cacheDel(key: string): Promise<void> {
+  try {
+    await publisher.del(key);
+  } catch (err) {
+    console.error("cache del failed:", err);
+  }
+}
 
 export async function closeRedis(): Promise<void> {
   await Promise.all([publisher.quit(), subscriber.quit()]);

@@ -1,6 +1,6 @@
 import app from "./app.js";
 import { env } from "./config/env.js";
-import { pool } from "./db/pool.js";
+import { closePools } from "./db/pool.js";
 import { setupWebSocket } from "./modules/chat/chat.socket.js";
 import { closeRedis } from "./shared/redis.js";
 const server = app.listen(env.port, () => {
@@ -34,7 +34,7 @@ async function shutdown(signal: string) {
 
     await closeRedis(); 
 
-    await pool.end();
+    await closePools();
 
     console.log("shutdown complete");
     process.exit(0);
